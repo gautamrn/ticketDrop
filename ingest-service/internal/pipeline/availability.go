@@ -113,8 +113,8 @@ func (a *Availability) check(ctx context.Context, item store.WatchItem) {
 	}
 	metrics.PollTotal.WithLabelValues(name, "ok").Inc()
 
-	// Mark polled regardless of outcome so a permanently broken event cannot
-	// hold the head of the least-recently-polled queue forever.
+	// Only successful polls advance last_polled_at. A persistently failing
+	// event therefore stays at the head of the least-recently-polled order.
 	if err := a.store.MarkPolled(ctx, item.EventID); err != nil {
 		a.log.Warn("mark polled failed", "event", item.SourceEventID, "err", err)
 	}
@@ -128,8 +128,8 @@ func (a *Availability) check(ctx context.Context, item store.WatchItem) {
 
 	if !hadPrev {
 		// First sighting. Record the baseline and emit nothing: without a prior
-		// state every watchlisted event would look like a fresh drop, which is
-		// the cold-start stampede described in ARCHITECTURE.md §9.
+		// state every watchlisted event would look like a fresh drop. Only the
+		// Redis baseline is written; event_snapshots records changes.
 		if err := a.cache.Save(ctx, name, snap); err != nil {
 			a.log.Warn("baseline save failed", "event", item.SourceEventID, "err", err)
 		}

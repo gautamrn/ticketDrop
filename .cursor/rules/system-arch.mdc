@@ -20,8 +20,8 @@ or evade account or purchase limits.
 
 - `ingest-service/` — Go 1.25 and `net/http`. The only caller of RA and the only
   writer to Redis Stream `ticket:drops`. Owns catalogue enumeration,
-  availability polling, fingerprints, classification, catalogue tables, and
-  `event_snapshots`.
+  availability polling, fingerprints, classification, catalogue tables,
+  `event_snapshots`, and the `ingest_outbox` dispatcher.
 - `agent-harness/` — Python 3.12+ async service. The only consumer-group worker
   for `ticket:drops`. Owns scout matching, subscription reconciliation,
   `watchlist`, `drops`, `drop_transitions`, and notification delivery. It never
@@ -34,7 +34,7 @@ or evade account or purchase limits.
   ownership changes in `ARCHITECTURE.md`.
 
 Go normally owns `venues`, `artists`, `events`, `event_artists`,
-`event_snapshots`, and `ingest_watermarks`. Python owns `watchlist`,
+`event_snapshots`, `ingest_outbox`, and `ingest_watermarks` (currently unused). Python owns `watchlist`,
 `event_subscriptions`, `drops`, `drop_transitions`, and
 `notification_deliveries`. Next.js owns user settings and preferences and may
 write explicit subscriptions.
@@ -51,7 +51,8 @@ upsert.
 - Postgres is durable. Redis contains the event log, poll snapshot cache, and
   short-lived claim keys. Redis loss may repeat work but must not create a
   second drop row or intentional second email.
-- `drops` stays unique on `(event_id, fingerprint)`.
+- `ingest_outbox` and `drops` stay unique on `(event_id, fingerprint)`, and
+  outbox retries reuse the row's drop ID.
 - Deliveries stay unique on `(drop_id, user_id, channel)`, and retries reuse
   `drop-<drop_id>-user-<user_id>-email`.
 - Reconciliation creates one shared watch row per RA event regardless of
@@ -64,8 +65,9 @@ upsert.
 ## Detection semantics
 
 The first RA observation is a silent baseline. Publish only a classified later
-change: presale activation, ticketed false-to-true, resale false-to-true, or
-normalized cost change while ticketed. `dateUpdated` participates in the
+change: presale activation, ticketed false-to-true, resale false-to-true,
+normalized cost change while ticketed, or event status becoming `LIVE` while
+ticketed. `dateUpdated` participates in the
 fingerprint but never classifies a change alone. Exclude `attending` and
 `interestedCount` from the fingerprint.
 

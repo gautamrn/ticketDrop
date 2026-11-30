@@ -114,8 +114,8 @@ func run() error {
 }
 
 // seedWatchlist is a development convenience so the availability loop has work
-// before the harness exists to promote events by hype score. It waits for the
-// first enumerate pass to land rather than racing an empty table.
+// before any user subscriptions exist. It waits for the first enumerate pass to
+// land rather than racing an empty table.
 func seedWatchlist(ctx context.Context, st *store.Store, log *slog.Logger, limit int) error {
 	select {
 	case <-ctx.Done():

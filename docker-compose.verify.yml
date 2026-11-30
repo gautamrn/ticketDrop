@@ -65,7 +65,7 @@ services:
       RA_BATCH_SIZE: "10"
       RA_WORKERS: "2"
       RA_QUEUE_SIZE: "20"
-      INGEST_METRICS_ADDR: :2112
+      INGEST_METRICS_PORT: "2112"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

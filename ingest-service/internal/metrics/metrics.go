@@ -1,8 +1,7 @@
 // Package metrics holds the Prometheus surface for the ingest service.
 //
-// Every stage is instrumented because the latency budget in ARCHITECTURE.md §3
-// is only enforceable if it is measured. A stage that cannot be measured
-// cannot be optimized.
+// Every stage is instrumented so poll delay, publish latency, and shed work can
+// be measured separately.
 package metrics
 
 import (

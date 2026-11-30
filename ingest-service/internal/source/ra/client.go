@@ -21,8 +21,8 @@ import (
 )
 
 var (
-	// ErrRateLimited means back off. RA does not document limits, so any 429
-	// or 403 is treated as a hard signal rather than something to retry into.
+	// RA does not document limits. 429 and 403 are mapped to distinct errors
+	// for metrics; callers do not yet back off on them.
 	ErrRateLimited = errors.New("ra: rate limited")
 	ErrBlocked     = errors.New("ra: request blocked")
 	ErrNotFound    = errors.New("ra: event not found")
@@ -50,8 +50,7 @@ func NewClient(endpoint, userAgent string, timeout time.Duration) *Client {
 			Timeout: timeout,
 			Transport: &http.Transport{
 				// One shared client with keep-alives: reconnecting per poll
-				// would add a TLS handshake to every request, which is a large
-				// fraction of a 2 s budget.
+				// would add a TLS handshake to every request.
 				MaxIdleConns:        32,
 				MaxIdleConnsPerHost: 32,
 				IdleConnTimeout:     90 * time.Second,
@@ -149,7 +148,7 @@ type listingsResult struct {
 }
 
 // APIEvent is the subset of RA's Event type we read. Fields absent here are
-// either promoter-gated or irrelevant; see ARCHITECTURE.md §1.2.
+// either promoter-gated or irrelevant; see ARCHITECTURE.md.
 type APIEvent struct {
 	ID              string      `json:"id"`
 	Title           string      `json:"title"`

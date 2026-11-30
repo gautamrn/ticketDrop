@@ -1,7 +1,7 @@
 // Package pool provides a bounded worker pool for the availability tier.
 //
 // Why bounded rather than a goroutine per event: the availability loop is
-// driven by a ticker that fires every ~2 s regardless of whether the previous
+// driven by a ticker that fires every 5 s by default regardless of whether the previous
 // round finished. If the upstream slows from 200 ms to 5 s — which is exactly
 // what happens during a busy drop — unbounded spawning means several rounds are
 // in flight at once and goroutines accumulate faster than they drain. That
@@ -29,10 +29,10 @@ type Pool struct {
 
 // New creates a pool with `workers` goroutines and a queue of `queue` jobs.
 //
-// Sizing is Little's Law, not guesswork: workers ≈ throughput × latency. At 200
-// watchlisted events on a 2 s cadence (100 polls/sec) with a 200 ms upstream
-// round trip, that is ~20 workers. Oversizing wastes memory and increases
-// upstream concurrency; undersizing silently grows the queue.
+// Sizing is Little's Law, not guesswork: workers ≈ throughput × latency. The
+// default 6 workers at a 300 ms upstream round trip sustain about 20 polls/sec,
+// or 100 watchlisted events on a 5 s cadence. Oversizing increases upstream
+// concurrency; undersizing grows the queue and then sheds polls.
 func New(workers, queue int) *Pool {
 	if workers < 1 {
 		workers = 1

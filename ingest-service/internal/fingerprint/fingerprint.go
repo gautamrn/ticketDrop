@@ -32,7 +32,7 @@ const statusLive = "LIVE"
 // Deliberately excluded: attending and interestedCount. Those tick constantly
 // as people save an event, so including them would make the fingerprint change
 // on nearly every poll and destroy its value as a cheap "nothing happened"
-// filter. They are demand signals for hype scoring, not availability state.
+// filter. They are demand signals, not availability state.
 //
 // Deliberately included: dateUpdated. It moves for typo fixes and flyer swaps,
 // which are not drops, but it is the only signal that catches a change to a

@@ -53,10 +53,14 @@ boundary and a scope boundary.
 
 ## Verification
 
-- Go uses table-driven fingerprint and pipeline tests with network doubles.
-- Python tests stream recovery, duplicate suppression, matching, fan-out, and
-  notification retries.
-- Next.js lint, type checking, and production build run in CI.
+- 98 automated tests run in CI: 65 table-driven Go cases, 28 Python tests, and
+  5 Vitest tests.
+- Go covers fingerprinting, classification, outbox republishing, worker-pool
+  shedding, and RA client parsing with network doubles.
+- Python covers worker claim, delivery-limit, and dead-letter decisions against
+  a fake bus and store, plus duplicate suppression, fan-out isolation, the
+  `user_disabled` invariant, and notification retries.
+- Next.js tests, lint, type checking, and production build run in CI.
 - The container product smoke starts with a fresh schema and verifies silent
   baseline, automatic subscription, one classified drop, and one email.
 - The repeatable load report includes raw output, increasing source rates, and
@@ -67,6 +71,10 @@ boundary and a scope boundary.
 - RA's GraphQL schema is public but undocumented and may drift.
 - One VPS and one egress IP are cost boundaries, not high availability.
 - Exact full-name matching misses aliases but avoids false watches.
+- A worker crash dead-letters its in-flight drop once the 900-second claim
+  expires, and failed emails are not retried after one worker pass.
+- Enumeration reads one listings page per metro, and RA 429/403 responses do
+  not trigger backoff.
 - Public live polling is contingent on current RA terms; replay mode is the
   fallback.
 

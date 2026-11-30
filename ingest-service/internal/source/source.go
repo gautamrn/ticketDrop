@@ -57,7 +57,7 @@ type Event struct {
 // The field set is deliberately narrow: it is exactly what RA returns to an
 // unauthenticated client. Per-tier data (name, price, sold-out state) is not
 // here because RA's Event.tickets returns an empty array without a promoter
-// session — verified against the live schema, see ARCHITECTURE.md §1.2. Adding
+// session — verified against the live schema, see ARCHITECTURE.md. Adding
 // a field here that we cannot actually read would produce a fingerprint that
 // never changes and a detector that never fires.
 type Snapshot struct {

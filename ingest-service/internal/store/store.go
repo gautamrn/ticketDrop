@@ -163,10 +163,8 @@ type WatchItem struct {
 	VenueName     string
 	StartsAt      *time.Time
 	Tier          string
-	// Artists travel with the watch item because artist affinity is the
-	// heaviest term in the hype score (0.40). Leaving them out would force the
-	// harness into a second round trip on the hot path, inside the 300 ms
-	// evaluation budget, for data we already had in hand here.
+	// Artists travel with the watch item so the stream message is complete
+	// without a second catalogue query on the hot path.
 	Artists []string
 }
 

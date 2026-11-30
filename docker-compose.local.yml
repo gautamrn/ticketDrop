@@ -55,7 +55,7 @@ services:
       RA_WORKERS: ${RA_WORKERS:-6}
       RA_QUEUE_SIZE: ${RA_QUEUE_SIZE:-150}
       RA_ENUMERATE_INTERVAL_MS: ${RA_ENUMERATE_INTERVAL_MS:-900000}
-      INGEST_METRICS_ADDR: :2112
+      INGEST_METRICS_PORT: "2112"
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       postgres: { condition: service_healthy }

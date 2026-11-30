@@ -38,10 +38,12 @@ RA GraphQL → Go fingerprint/diff → Postgres outbox → Redis Stream
 
 - First sight is a silent baseline, preventing cold-start false alerts.
 - Polling scales with unique events, not subscriber count.
+- A transactional outbox commits each classified change with its snapshot, so a
+  crash around the Redis publish repeats a stable drop ID instead of losing it.
 - Redis is at-least-once; database constraints and stable provider keys suppress
   duplicate drops and intentional duplicate emails.
-- Worker-kill testing found a reclaim/dead-letter loss edge. It is documented
-  instead of hidden behind an exactly-once claim.
+- Duplicate suppression is strong; delivery completion is not yet guaranteed.
+  See [Known limitations](#known-limitations).
 - TicketDrop never enters queues, solves CAPTCHAs, or automates checkout.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for ownership and failure semantics,
@@ -74,6 +76,30 @@ cd ingest-service; go test ./...
 cd ..\agent-harness; .\.venv\Scripts\pytest.exe -q
 cd ..\admin-panel; npm test; npm run lint; npm run typecheck; npm run build
 ```
+
+The suites contain 98 automated tests: 65 Go cases (24 table-driven test
+functions), 28 Python tests, and 5 Vitest tests. GitHub Actions runs all three
+suites, lint and format checks, production image builds, and a Docker Compose
+smoke test against a mock RA that verifies scout subscription, silent baseline,
+and one idempotent delivery for one classified change. The smoke test uses the
+log email adapter, not Resend.
+
+## Known limitations
+
+- A worker crash or unhandled error after taking `drop:claim:<drop_id>` leaves
+  the claim held for 900 seconds. Reclaim keeps raising the delivery count, so
+  the entry is dead-lettered as `FAILED` when the claim expires, and
+  subscribers not yet emailed are skipped.
+- A delivery that exhausts its three in-process attempts stays `failed`; no
+  sweeper retries `notification_deliveries.next_attempt_at`.
+- Enumeration reads only the first listings page (`RA_ENUMERATE_PAGE_SIZE`,
+  default 100) per metro.
+- RA 429 and 403 responses are counted in metrics but do not trigger backoff.
+- The poll baseline lives only in Redis; losing it silently re-baselines.
+- Removing an artist or venue preference does not deactivate subscriptions the
+  scout already created from it.
+- Detection is limited to event-level fields RA returns to signed-out clients;
+  it cannot see inventory or individual ticket tiers.
 
 ## Repository
 

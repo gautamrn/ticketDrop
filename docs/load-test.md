@@ -60,6 +60,13 @@ and durable terminal state first, with deterministic regression coverage, but
 the load figures above remain historical and must not be presented as a
 post-fix worker-kill measurement.
 
+The reorder does not close the loss path. Current defaults are a 60-second
+reclaim idle time, a 900-second claim TTL, and a ceiling of 3, and the claim is
+never released after a failure. A killed worker's entry is reclaimed about once
+a minute while its claim is live, so by expiry its delivery count exceeds the
+ceiling and it is dead-lettered. No worker-kill run has been executed with the
+current defaults.
+
 ## Bottleneck evidence
 
 The worst observed p99 was 816.8 ms in `rate-40`; that phase sustained 39.46 drops/s and shed 0 poll jobs. With no shedding at the highest executed rate, this run did not locate the throughput ceiling. The p50/p95 shape is consistent with the configured 500 ms poll scheduler being the dominant latency floor; a higher-rate run is required before attributing saturation to Redis, Postgres, or the email fan-out.

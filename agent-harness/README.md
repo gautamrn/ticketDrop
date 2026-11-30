@@ -22,7 +22,8 @@ publisher.
 The scout does exact normalized full-name matching. It does not guess aliases.
 It will match `Prospa` to `prospa`, but not to `Prospa (Live)`. Users are capped
 at 25 active subscriptions. Explicit Watch uses the same cap; Unwatch sets
-`user_disabled`, which the scout must not reverse.
+`user_disabled`, which the scout must not reverse. The scout only inserts:
+removing a preference does not deactivate subscriptions it already created.
 
 ## Layout
 
@@ -42,15 +43,21 @@ src/harness/health.py          liveness/readiness HTTP endpoint
 
 The worker:
 
-1. reads new entries and reclaims entries idle for 60 seconds;
-2. dead-letters malformed or three-times-delivered entries;
-3. takes `SET drop:claim:<drop_id> NX EX 900`;
-4. ensures the event exists and inserts the drop;
-5. records queue lag and classification detail in one transition;
+1. reads new entries with `XREADGROUP` and, every 15 seconds, reclaims entries
+   idle for 60 seconds with `XAUTOCLAIM`;
+2. dead-letters malformed entries;
+3. takes `SET drop:claim:<drop_id> NX EX 900`, leaving the entry pending if
+   another consumer holds the claim and the drop is not terminal;
+4. acknowledges drops already in a terminal state, then dead-letters entries
+   delivered three or more times;
+5. ensures the event exists and inserts the drop, acknowledging a duplicate
+   `(event_id, fingerprint)` without fan-out;
 6. loads active subscribers with verified email channels;
-7. sends concurrently within `HARNESS_MAX_CONCURRENCY`;
+7. processes up to `HARNESS_MAX_CONCURRENCY` drops at once and emails all of a
+   drop's subscribers concurrently;
 8. marks the drop `NOTIFIED` after fan-out, or `SKIPPED` when no subscriber
-   exists; and
+   exists, and records queue lag and classification detail in one transition;
+   and
 9. acknowledges only after a terminal outcome.
 
 Redis delivery is at least once. The claim reduces overlapping work but cannot
@@ -60,13 +67,25 @@ make an external side effect atomic with `XACK`. Durable protection is:
 - unique `(drop_id, user_id, channel)` on deliveries;
 - the same `drop-<drop_id>-user-<user_id>-email` provider key on every retry.
 
-This does not currently guarantee application-level completion. The executed
-worker-kill benchmark found that reclaim can raise the delivery count to the
-dead-letter ceiling before a stale claim expires; see
-[`docs/load-test.md`](../docs/load-test.md).
+This does not currently guarantee application-level completion:
+
+- The claim is never released. After a crash or unhandled exception, reclaim
+  raises the delivery count about once a minute while the 900-second claim is
+  held, so the entry is dead-lettered as `FAILED` when the claim expires.
+  Subscribers not yet emailed miss that alert. See
+  [`docs/load-test.md`](../docs/load-test.md) for the measured worker-kill loss.
+- The notifier makes up to three attempts within one worker pass (0.25 s and
+  0.5 s backoff). A delivery that still fails stays `failed`; the drop is still
+  marked `NOTIFIED`, and nothing retries `next_attempt_at` later.
+- Resend honors the idempotency key for 24 hours and only for an identical
+  body. A 409 for a changed body or concurrent same-key request is treated as
+  permanent.
 
 One subscriber failure is isolated to that delivery row and does not suppress
 other subscribers.
+
+`HARNESS_CONSUMER_NAME` defaults to `harness-<pid>`. In a container the
+process is PID 1, so set a unique name before running more than one harness.
 
 ## Run
 
@@ -94,6 +113,9 @@ and a non-development unsubscribe secret. The health server listens on port
 .\.venv\Scripts\pytest.exe -q
 ```
 
-The suite covers message validation, claim/redelivery behavior, duplicate
-fingerprints, poison-message handling, scout matching, the `user_disabled`
-invariant, notification retries, and duplicate-email prevention.
+The 28 tests cover message validation, worker claim and delivery-limit
+decisions against a fake bus and store, duplicate fingerprints, poison-message
+handling, the `user_disabled` invariant, notification retries with a stable key,
+and duplicate-email prevention. The scout tests assert on SQL text rather than
+executing it. The Redis bus and the Postgres queries run for real only in the
+Docker Compose product smoke.

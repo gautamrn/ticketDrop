@@ -15,10 +15,8 @@ import (
 	"ticketdrop/ingest/internal/source"
 )
 
-// Change kinds mirror the change_kind enum. "announced" comes from the
-// discovery tier and means the show exists, not that tickets are buyable.
+// Change kinds mirror the change_kind enum.
 const (
-	ChangeAnnounced      = "announced"
 	ChangeNewTicketed    = "new_ticketed"
 	ChangeTierAvailable  = "tier_available"
 	ChangeReturnedToSale = "returned_to_sale"
@@ -62,8 +60,8 @@ func NewDropID() (string, error) {
 // callers receive a newly generated one.
 //
 // MAXLEN with '~' trims approximately, letting Redis stop at a node boundary.
-// Exact trimming would walk the radix tree on every append, adding latency to
-// the one path we hold to a 50 ms budget.
+// Exact trimming would walk the radix tree on every append. Trimming can remove
+// an entry that is still pending if the backlog exceeds maxLen.
 func (p *Publisher) Publish(ctx context.Context, d Drop) (string, error) {
 	dropID := d.ID
 	if dropID == "" {

@@ -8,8 +8,10 @@ p99 source-mutation-to-stream latency on the documented laptop.
 The worker-kill result is intentionally not summarized as an unconditional
 success. One run had zero missing alerts and five provider-deduplicated
 requests; another same-session run had three missing alerts after ten entries
-were dead-lettered. The raw outputs and failure hypothesis are preserved in the
-report.
+were dead-lettered. The raw outputs and failure analysis are preserved in the
+report. Both runs used a 5-second claim TTL and 1-second reclaim, not the
+current 900-second and 60-second defaults, under which an unreleased claim
+still leads to dead-lettering after a crash.
 
 ## Two latency clocks
 

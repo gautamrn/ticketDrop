@@ -14,9 +14,9 @@ import (
 	"ticketdrop/ingest/internal/source"
 )
 
-// snapshotTTL matches the 30-day retention in ARCHITECTURE.md §5. An event we
-// have not seen in a month is almost certainly past, and letting keys expire
-// keeps Redis bounded without a sweeper.
+// snapshotTTL bounds Redis without a sweeper. The key is rewritten only on
+// first sight or a fingerprint change, so an event unchanged for 30 days
+// silently re-baselines on its next poll.
 const snapshotTTL = 30 * 24 * time.Hour
 
 // Store keeps the last observed snapshot per event.
